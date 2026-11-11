@@ -7,6 +7,7 @@ type User struct {
 	Username		string	`gorm:"username" json:"username"`
 	Alias			*string	`gorm:"alias" json:"alias"`
 	PasswordHash	string	`gorm:"password_hash" json:"-"`
+	Avatar			*string `gorm:"column:avatar" json:"avatar"`
 }
 
 func (User) TableName() string {
