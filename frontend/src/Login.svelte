@@ -5,6 +5,7 @@
     loginLoading,
     loginSuccess,
   } from './stores/loginStatus.ts';
+  import { push } from 'svelte-spa-router';
   import { currentUser, logout } from '../client';
   import { onMount } from 'svelte';
 
@@ -143,7 +144,7 @@
       }
     }
     if (redirectAfterLoading) {
-      window.location.href = '#/';
+      push('/');
     }
   }
 </script>
@@ -171,6 +172,7 @@
           placeholder="USERNAME"
           bind:value={username}
           autocomplete="username"
+          maxlength="20"
           required
         />
       </label>
@@ -227,6 +229,11 @@
     >
       {register ? '>> EXISTING USER // LOGIN' : '>> NEW USER // REGISTER'}
     </button>
+    <div class="legal-links">
+      <a href="#/privacy">Privacy Policy</a>
+      <span>|</span>
+      <a href="#/terms">Terms of Service</a>
+    </div>
     <div class="footer">
       <span>SECURE CONNECTION</span>
       <span>SYS. 1982</span>

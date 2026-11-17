@@ -49,9 +49,43 @@ body {
   background-repeat: no-repeat;
 }
 
+img {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
 ::selection {
   background: var(--green);
   color: var(--black);
+}
+
+.game-area :global(div) {
+  width: 100%;
+  height: 100%;
+}
+
+.game-area :global(canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.legal-links a {
+  color: var(--green-dim);
+}
+
+.legal-links a:focus-visible {
+  outline: 2px solid var(--green-bright);
+  outline-offset: 3px;
 }
 
 /* Shared chat controls */

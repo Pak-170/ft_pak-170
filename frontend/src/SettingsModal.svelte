@@ -18,7 +18,13 @@
     <main>
       <p>CONFIGURATION OPTIONS</p>
     </main>
-    <footer>PAK-170</footer>
+    <footer>
+      PAK-170 <div class="legal-links">
+        <a href="#/privacy">Privacy Policy</a>
+        <span>|</span>
+        <a href="#/terms">Terms of Service</a>
+      </div>
+    </footer>
   </dialog>
 </div>
 
