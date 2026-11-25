@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+//	"gorm.io/gorm/logger"
 
 	"database/sql"
 	"go_pakito/models"
@@ -17,16 +17,51 @@ import (
 
 const DB_TIMEOUT = 5
 
+// GENERIC QUERIES ------------------------------------------------------------
+
+func	SelectAny[T any](ctx context.Context, db *gorm.DB) ([]T, error) {
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	tableRegisters, err := gorm.G[T](db).Find(ctxWithTimeout)
+
+	if err != nil {
+		return nil, err
+	}
+	return tableRegisters, err
+}
+
+func	SelectAnyWhere[T any, P any](ctx context.Context, db *gorm.DB, where string, argv P)  ([]T, error){
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	tableRegisters, err := gorm.G[T](db).Where(where, argv).Find(ctxWithTimeout)
+	return tableRegisters, err
+}
+
+func	SelectAnyByID[T any](ctx context.Context, db *gorm.DB, id uint)  (T, error){
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	tableRegisters, err := gorm.G[T](db).Where("id = ?", id).First(ctxWithTimeout)
+	return tableRegisters, err
+}
 
 // SELECT ---------------------------------------------------------------------
+
 
 func SelectUsersOfChat(ctx context.Context, db *gorm.DB, chatID uint) ([]models.User, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 	
-	usersInChat, err := gorm.G[models.User](db).
-		Raw("SELECT u.id, u.username, u.alias FROM users AS u JOIN chat_user as c ON c.user = u.id WHERE c.chat = ?", chatID).
-		Find(ctxWithTimeout)
+	var usersInChat []models.User
+
+	err := db.WithContext(ctxWithTimeout).
+		Table("users AS u").
+		Joins("JOIN chat_user as c ON c.user = u.id").
+		Where("c.chat = ?", chatID).
+		Find(&usersInChat).Error
+
 	return usersInChat, err
 }
 
@@ -69,17 +104,6 @@ func SelectAllChatsOfUser(ctx context.Context, db *gorm.DB, userID uint) ([]mode
 	return chats, chatsMsgs, err
 }
 
-func	SelectAny[T any](ctx context.Context, db *gorm.DB) ([]T, error) {
-	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
-	defer cancel()
-
-	tableRegisters, err := gorm.G[T](db).Find(ctxWithTimeout)
-
-	if err != nil {
-		return nil, err
-	}
-	return tableRegisters, err
-}
 
 func	SelectChatMsgs(ctx context.Context, db *gorm.DB, chatID uint) ([]models.ChatView, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
@@ -90,6 +114,31 @@ func	SelectChatMsgs(ctx context.Context, db *gorm.DB, chatID uint) ([]models.Cha
 
 	return chats, err
 }
+
+func	SelectUserFromToken(ctx context.Context, db *gorm.DB, token string) (models.User, error) {
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	subQuery := db.Model(&models.Session{}).Select("user_id").Where("id = ?", token) //userID????
+	user, err := gorm.G[models.User](db).Where("id = (?)", subQuery).First(ctxWithTimeout)
+
+	return user, err
+}
+
+func	SelectSessionsFromChatID(ctx context.Context, db *gorm.DB, chatID uint) ([]models.Session, error) {
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	var sessions []models.Session
+	err := db.WithContext(ctxWithTimeout).
+		Table("sessions").
+		Select("sessions.*").
+		Joins("JOIN chat_user ON chat_user.user = sessions.user_id").
+		Where("chat_user.chat = ?", chatID).
+		Find(&sessions).Error
+	return sessions, err
+}
+
 
 // INSERT ---------------------------------------------------------------------
 
@@ -147,7 +196,7 @@ func OpenDatabaseConnection() (*gorm.DB, *sql.DB) {
 	db, err := gorm.Open(mysql.Open(dsn),
 		&gorm.Config{
 			TranslateError: true,
-			Logger: logger.Default.LogMode(logger.Info),
+			//Logger: logger.Default.LogMode(logger.Info),
 		})
 	if err != nil {
 		log.Fatalf("open db error: %v", err)
@@ -161,8 +210,6 @@ func OpenDatabaseConnection() (*gorm.DB, *sql.DB) {
 	err = sqlDB.Ping()
 	if err != nil {
 		log.Fatalf("DB connection failed: %v", err)
-	} else {
-		fmt.Println("DB OK")
 	}
 
 	return db, sqlDB

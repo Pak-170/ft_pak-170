@@ -38,6 +38,17 @@ func newToken() (uint64, error) {
 			return t, nil
 		}
 	}
+func getHashToken(c *gin.Context) (string, error){
+	sessionToken, err := c.Cookie("session")
+	if err != nil {
+		return "", err
+	}
+	return hashToken(sessionToken), err
+}
+
+func hashToken(t string) string {
+	sum := sha256.Sum256([]byte(t))
+	return hex.EncodeToString(sum[:])
 }
 
 // parseToken conveerts the value of the cookie into uint64.
@@ -91,7 +102,7 @@ func (h *Hub) Register(db *gorm.DB) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
 			return
 		}
-		h.clients[user.ID] = newClient(h, nil, &user)
+	//	h.clients[user.ID] = newClient(h, nil, &user)
 		if err := startSession(c, db, user.ID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "usuario creado, pero falló el inicio de sesión"})
 			return
