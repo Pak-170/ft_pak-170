@@ -1,8 +1,8 @@
 package models
 
 type CreateChatData struct {
-	InfoType	string	`json:"infoType"`
-	Name		string	`json:"name"`
-	ChatType	string	`json:"type"`
-	UserIDs		[]uint	`json:"userIDs"`
+	InfoType			string	`validate:"required,eq=chat" json:"infoType"`
+	Name				string	`json:"name"`
+	ChatType			string	`validate:"required,oneof='group' 'individual'" json:"type"`
+	UserIDs				[]uint	`validate:"required" json:"userIDs"`
 }

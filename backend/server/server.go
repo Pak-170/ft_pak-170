@@ -12,10 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-
-
-
-func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine{
+func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine {
 	var hub Hub = newHub(db)
 
 	go hub.run(ctx)
@@ -23,11 +20,10 @@ func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine{
 	r := gin.Default()
 	r.StaticFile("/favicon.ico", "../frontend/public/favicon.png")
 
-
 	// --- autentication (publics) ---
 	r.POST("/api/register", hub.Register(db))
-	r.POST("/api/login", Login(db))
-	r.POST("/api/logout", Logout(db))
+	r.POST("/api/login", Login(&hub, db))
+	r.POST("/api/logout", Logout(&hub, db))
 
 	protected := r.Group("/api", Auth(db))
 	{
@@ -38,15 +34,13 @@ func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine{
 				c.JSON(http.StatusNotFound, gin.H{"error": "usuario no encontrado"})
 				return
 			}
-			// if hub.clients[userID] != nil {
-			// 	hub.clients[userID].online = true
-			// }
 			c.JSON(http.StatusOK, u)
 		})
-		protected.POST("/chats", hub.postChats)
 		protected.GET("/chats", hub.getChats)
 		protected.GET("/users", hub.getUsers)
 		protected.GET("/chat", hub.handleWS)
+		protected.POST("/chats", hub.postChats)
+		// protected.POST("/notification", hub.postNotification)
 	}
 	return r
 }

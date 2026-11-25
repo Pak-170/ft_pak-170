@@ -3,10 +3,11 @@ package models
 import "encoding/json"
 
 type Chat struct {
-	ID				uint	`gorm:"primaryKey"`
-	Name			string	`gorm:"name"`
-	Owner			uint	`gorm:"owner" json:"-"`
-	Participants	[]User	`gorm:"-" json:"Participants"`
+	ID					uint	`gorm:"primaryKey"`
+	Name				string	`gorm:"name"`
+	Owner				uint	`gorm:"owner" json:"-"`
+	Participants		[]User	`gorm:"-" json:"Participants"`
+	PrivateChatUsers	*string	`gorm:"private_chat_users" json:"-"`
 }
 
 func (Chat) TableName() string {

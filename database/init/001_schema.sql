@@ -17,6 +17,41 @@
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
 --
+-- Table structure for table `notifications`
+--
+
+DROP TABLE IF EXISTS `notifications`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notifications` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` enum('error','msg','friend','chat') NOT NULL,
+  `text` varchar(255) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `new` tinyint(1) NOT NULL,
+  `dest_chat_id` int(11) DEFAULT NULL,
+  `dest_user_id` int(11) DEFAULT NULL,
+  `time` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`),
+  KEY `dest_chat_id` (`dest_chat_id`),
+  KEY `dest_user_id` (`dest_user_id`),
+  CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `notifications_ibfk_2` FOREIGN KEY (`dest_chat_id`) REFERENCES `chats` (`id`),
+  CONSTRAINT `notifications_ibfk_3` FOREIGN KEY (`dest_user_id`) REFERENCES `users` (`id`),
+  /* Enforces the polymorphic association at the DB level:
+    `type` determines which destination column must be set. */
+  CONSTRAINT `check_constraint` CHECK
+      (`type` = 'friend' and `dest_chat_id` is null and `dest_user_id` is not null 
+    or
+      `type` = 'chat' and `dest_chat_id` is not null and `dest_user_id` is null 
+    or
+      (`type` = 'error' or `type` = 'msg') and `dest_chat_id` is null and `dest_user_id` is null)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+
+--
 -- Table structure for table `chat_user`
 --
 
@@ -57,6 +92,7 @@ CREATE TABLE `chats` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(25) NOT NULL,
   `owner` int(11) NOT NULL,
+  `private_chat_users` varchar(20) UNIQUE,
   PRIMARY KEY (`id`),
   KEY `owner` (`owner`),
   CONSTRAINT `chats_ibfk_1` FOREIGN KEY (`owner`) REFERENCES `users` (`id`)
@@ -70,7 +106,7 @@ CREATE TABLE `chats` (
 LOCK TABLES `chats` WRITE;
 /*!40000 ALTER TABLE `chats` DISABLE KEYS */;
 INSERT INTO `chats` VALUES
-(2,'chat chulisimo',1);
+(2,'chat chulisimo',1, NULL);
 /*!40000 ALTER TABLE `chats` ENABLE KEYS */;
 UNLOCK TABLES;
 

@@ -47,6 +47,10 @@ func (s *Session)CloseSession() {
 
 // ------ GETTERS -------------------------------------------------------------
 
+func (s Session)GetUserAlias() string {
+	return *s.info.Alias
+}
+
 func (s Session)GetHashedToken() uint64 {
 	return s.token
 }

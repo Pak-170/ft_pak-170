@@ -4,7 +4,7 @@ import (
 	"context"
 	"go_pakito/Notification"
 	"go_pakito/Session"
-	"go_pakito/dbp"
+
 	"go_pakito/models"
 	"log"
 
@@ -71,34 +71,14 @@ func (h *Hub) broadcast(ctx context.Context, msg *models.ChatView) {
 
 	newMsg := Notification.NewMsg{Msg: msg}
 
-	sessions, err := dbp.SelectSessionsFromChatID(ctx, h.DB, msg.ChatID)
+	err := newMsg.Notify(ctx, h.DB, h.sessions)
+
 	if err != nil {
-		log.Println("DB error while trying to broadcast a msg...")
-	}
-
-	for _, sessionModel := range sessions {
-
-		sessionSession, exists := h.sessions[sessionModel.ID] // Qué clase de nombres son estos Yolanda por favor
-		if exists == false || sessionSession.GetHashedToken() == msg.SenderHashToken {
-			continue
-		}
-		newMsg.Notify(&sessionSession)
+		log.Printf("ERROR EN BROADCAST: %v\n", err)
+		return
 	}
 }
 
-
-func	(h *Hub) insertUsersInChat(ctx context.Context, chatID uint, users []uint) error {
-
-	var err error
-
-	for _, user := range users {
-		err = dbp.InsertUserInChat(ctx, h.DB, chatID, user)
-		if err != nil {
-			return err
-		}
-	}
-	return err
-}
 
 // ----------------------------------------------------------------------------
 

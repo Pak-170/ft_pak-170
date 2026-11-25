@@ -18,6 +18,7 @@ import (
 const DB_TIMEOUT = 5
 
 // GENERIC QUERIES ------------------------------------------------------------
+//    SELECT ------------------------------------------------------------------
 
 func	SelectAny[T any](ctx context.Context, db *gorm.DB) ([]T, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
@@ -39,13 +40,34 @@ func	SelectAnyWhere[T any, P any](ctx context.Context, db *gorm.DB, where string
 	return tableRegisters, err
 }
 
-func	SelectAnyByID[T any](ctx context.Context, db *gorm.DB, id uint)  (T, error){
+func	SelectAnyByID[T any](ctx context.Context, db *gorm.DB, id uint)  (T, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 
 	tableRegisters, err := gorm.G[T](db).Where("id = ?", id).First(ctxWithTimeout)
 	return tableRegisters, err
 }
+
+//    INSERT ------------------------------------------------------------------
+
+func	InsertAny[T any](ctx context.Context, db *gorm.DB, data *T) (error) {
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	err := gorm.G[T](db).Create(ctxWithTimeout, data)
+	return err
+}
+
+//    UPDATE ------------------------------------------------------------------
+
+func UpdateOne[T any](ctx context.Context, db *gorm.DB, ID uint, column string, value T) (int, error){
+	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
+	defer cancel()
+
+	r, err := gorm.G[models.Notification](db).Where("id = ?", ID).Update(ctxWithTimeout, column, value)
+	return r, err
+}
+
 
 // SELECT ---------------------------------------------------------------------
 
@@ -154,6 +176,19 @@ func	InsertMsg(ctx context.Context, db *gorm.DB, msgInChat *models.ChatView) err
 	return err
 }
 
+func	InsertUsersInChat(ctx context.Context, DB *gorm.DB, chatID uint, users []uint) error {
+
+	var err error
+
+	for _, user := range users {
+		err = InsertUserInChat(ctx, DB, chatID, user)
+		if err != nil {
+			return err
+		}
+	}
+	return err
+}
+
 func InsertUserInChat(ctx context.Context, db *gorm.DB, chat uint, user uint) error {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
@@ -164,17 +199,21 @@ func InsertUserInChat(ctx context.Context, db *gorm.DB, chat uint, user uint) er
 	return gorm.G[models.ChatUserRelation](db).Create(ctxWithTimeout, &userInChat)
 }
 
-func InsertChat(ctx context.Context, db *gorm.DB, chatName string, owner uint) (uint, error) {
+func InsertChat(ctx context.Context, db *gorm.DB, chatName string, owner uint, privateChatUsers *string) (uint, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 	var chat models.Chat = models.Chat{
 		ID: 0,
 		Name: chatName,
 		Owner: owner,
+		PrivateChatUsers: privateChatUsers,
 	}
 	err := gorm.G[models.Chat](db).Create(ctxWithTimeout, &chat)
 	return chat.ID, err
 }
+
+
+
 // ----------------------------------------------------------------------------
 
 func buildDSN() string {

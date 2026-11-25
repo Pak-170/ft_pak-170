@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"go_pakito/Notification"
-	session "go_pakito/Session"
+	"go_pakito/Session"
 	"go_pakito/dbp"
 	"go_pakito/models"
+	"go_pakito/validation"
 	"log"
 	"net/http"
 
@@ -14,6 +16,7 @@ import (
 
 // - Chat Handlers ------------------------------------------------------------
 
+/* When a logged-in user opens the app, this sends all existing users info */
 func (h *Hub) getUsers(c *gin.Context) {
 	users, err := dbp.SelectAny[models.User](c.Request.Context(), h.DB)
 	if err != nil {
@@ -23,6 +26,7 @@ func (h *Hub) getUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, users)
 }
 
+/* When a logged-in user opens the app, this sends all their existing chats */
 func (h *Hub) getChats(c *gin.Context) {
 	userID, exists := c.Get("userID")
 	if exists != true {
@@ -56,32 +60,36 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 	return users, err
 }
 
-// Aquí estaría interesante meter una transacción por si falla la inserción de usuarios que no se cree el chat
 func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.Session) (models.Chat, error){
 	// Chat creation and insertion into DB
-	chatID, err := dbp.InsertChat(c.Request.Context(), h.DB, chat.Name, s.GetID())
+	tx := h.DB.Begin()
+	var privateChatUsers *string = nil
+
+	if chat.Name == "" { // Create private_chat_users to avoid duplicated private chats
+		user1 := min(chat.UserIDs[0], s.GetID())
+		user2 := max(chat.UserIDs[0], s.GetID())
+		privateChatUsers = new(fmt.Sprintf("%v_%v\n", user1, user2))
+	}
+	chatID, err := dbp.InsertChat(c.Request.Context(), tx, chat.Name, s.GetID(), privateChatUsers)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Couldn't insert into DB -> %v\n", err)
+		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Insertion of the users
-	err = h.insertUsersInChat(c.Request.Context(), chatID, append(chat.UserIDs, s.GetID()))
+	err = dbp.InsertUsersInChat(c.Request.Context(), tx, chatID, append(chat.UserIDs, s.GetID()))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: couldn't insert user into DB -> %v\n", err)
+		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Select chat by id.
-	chatDB, err := dbp.SelectAnyByID[models.Chat](c.Request.Context(), h.DB, chatID)
+	chatDB, err := dbp.SelectAnyByID[models.Chat](c.Request.Context(), tx, chatID)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("error finding chat in DB -> %v\n", err)
+		tx.Rollback()
 		return models.Chat{}, err
 	}
-
+	tx.Commit()
 	return chatDB, err
 }
 
@@ -89,23 +97,21 @@ func (h *Hub) postChats(c *gin.Context) {
 
 	var chat models.CreateChatData
 
-	// We obtain info from the http petition
+	// - Validating request input -
 	var err error = c.BindJSON(&chat)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "JSON no válido"})
-		log.Println("ERROR: Coun't Bind chat creation JSON")
+		log.Println("ERROR: Couldn't Bind chat creation JSON")
+		return
+	}
+	if err = validation.IsValidChat(&chat); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "JSON no válido"})
+		log.Printf("ERROR: %v\n", err)
 		return
 	}
 
-	// Session token
-	sessionToken, err := getHashToken(c)
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Failed to retrieve sessionToken...\n")
-		return
-	}
-
-
+	// - Chat Creation -
+	sessionToken := SessionID(c)
 	chatDB, err := postChatDB(c, h, &chat, h.sessions[sessionToken])
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
@@ -121,26 +127,22 @@ func (h *Hub) postChats(c *gin.Context) {
 	}
 	chatDB.Participants = users
 
-
+	// - Notifying via ws all chat users -
+	if chat.Name == "" {
+		chatDB.Name = h.sessions[sessionToken].GetUserAlias()
+	}
 	var newChat Notification.NewChat = Notification.NewChat{Chat: &chatDB}
 
-	sessions, err := dbp.SelectSessionsFromChatID(c.Request.Context(), h.DB, chatDB.ID)
+	err = newChat.Notify(c.Request.Context(), h.DB, h.sessions)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Database Petition Failed -> %v\n", err)
+		log.Printf("ERROR: Error notificando a los usuarios de un nuevo chat :( -> %v\n", err)
 		return
 	}
 
-	for _, sessionModel := range sessions {
-		sessionSession, exists := h.sessions[sessionModel.ID] // Qué clase de nombres son estos Yolanda por favor
-		if exists == false || sessionSession.GetHashedToken() == sessionToken {
-			continue
-		}
-		newChat.Notify(&sessionSession)
-	}
-
-	c.JSON(http.StatusCreated, chatDB)
+	c.JSON(http.StatusCreated, chat)
 }
+
 
 // - WS Handler----------------------------------------------------------------
 
@@ -155,6 +157,7 @@ func (h *Hub) sendPreviousMsgs(chatsInfo *[]models.Chat, priorMsgs *[]models.Cha
 	}
 }
 
+/* Websocket handler. Upgrades the connection and creates read and write goroutines */
 func (h *Hub) handleWS(c *gin.Context) {
 
 	// Upgrading connection.
@@ -164,12 +167,7 @@ func (h *Hub) handleWS(c *gin.Context) {
 		return
 	}
 	// First, we authenticate the user by their session cookie.
-	sessionToken, err := getHashToken(c)
-	if err != nil {
-		log.Printf("ERROR: There was some problem retrieving needed information from the petition...\n")
-		wsconn.Close()
-		return
-	}
+	sessionToken := SessionID(c)
 
 	user, err := dbp.SelectUserFromToken(c.Request.Context(), h.DB, sessionToken)
 	if err != nil {
@@ -182,7 +180,7 @@ func (h *Hub) handleWS(c *gin.Context) {
 
 	chatInfo, priorMsgs, err := dbp.SelectAllChatsOfUser(ctx, h.DB, s.GetID())
 	if err != nil {
-		log.Printf("ERROR RETRIEVING OLS MSGS FOR USER %v\n", s.GetID())
+		log.Printf("ERROR RETRIEVING OLD MSGS FOR USER %v\n", s.GetID())
 		return
 	}
 	if err := h.Join(ctx, &s); err != nil {
