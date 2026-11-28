@@ -26,6 +26,7 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      TOTP_ENC_KEY: ${TOTP_ENC_KEY}
       init: true
     ports:
       - 8080:8080
@@ -38,6 +39,7 @@ services:
     build:
       context: ./database
       dockerfile: Dockerfile
+    command: ["--event-scheduler=ON"]
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MARIADB_DATABASE: ${DB_NAME}

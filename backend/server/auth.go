@@ -132,6 +132,16 @@ func Login(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
+		// If you have 2FA enabled, you're not logged in yet: you'll be asked for the code in a second step
+		if user.TOTPEnabled {
+			if err := startMFAChallenge(c, user.ID); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"mfa_required": true})
+			return
+		}
+
 		if err := startSession(c, db, user.ID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
 			return
@@ -139,7 +149,6 @@ func Login(db *gorm.DB) gin.HandlerFunc {
 		c.JSON(http.StatusOK, user)
 	}
 }
-
 func Logout(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if cookie, err := c.Cookie(cookieName); err == nil {
@@ -202,4 +211,8 @@ func UserID(c *gin.Context) uint {
 // Inside a protected handler: sid := SessionID(c)
 func SessionID(c *gin.Context) uint64 {
 	return c.GetUint64("sessionID")
+}
+
+func tokenString(t uint64) string {
+	return strconv.FormatUint(t, 10)
 }
