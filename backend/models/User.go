@@ -8,6 +8,9 @@ type User struct {
 	Alias			*string	`gorm:"alias" json:"alias"`
 	PasswordHash	string	`gorm:"password_hash" json:"-"`
 	Avatar			*string `gorm:"column:avatar" json:"avatar"`
+	TOTPSecret   *string `gorm:"column:totp_secret" json:"-"`
+	TOTPEnabled  bool    `gorm:"column:totp_enabled" json:"totp_enabled"`
+	TOTPLastStep *int64  `gorm:"column:totp_last_step" json:"-"`
 }
 
 func (User) TableName() string {

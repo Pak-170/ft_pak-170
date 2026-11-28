@@ -168,7 +168,10 @@ CREATE TABLE `users` (
   `username` varchar(20) NOT NULL,
   `alias` varchar(255) DEFAULT NULL,
   `avatar` varchar(64) DEFAULT NULL,
-  `password_hash` VARCHAR(255),
+  `password_hash` VARCHAR(255) NOT NULL,
+  `totp_secret` varchar(255) DEFAULT NULL,
+  `totp_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `totp_last_step` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
 ) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -202,6 +205,11 @@ CREATE TABLE `sessions` (
   KEY `user_id` (`user_id`),
   CONSTRAINT `sessions_user_fk` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE EVENT IF NOT EXISTS purge_expired_sessions
+ON SCHEDULE EVERY 1 HOUR
+DO
+  DELETE FROM sessions WHERE expires_at < NOW();
 
 /*!50001 DROP VIEW IF EXISTS `chat_view`*/;
 /*!50001 SET @saved_cs_client          = @@character_set_client */;
