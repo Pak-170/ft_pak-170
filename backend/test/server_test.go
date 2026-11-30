@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 
 	"go_pakito/models"
-	"go_pakito/server"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,7 +74,7 @@ func TestNewUser(t *testing.T) {
 
 	t.Run("post-new-chat", func(t *testing.T) {
 		w = httptest.NewRecorder()
-		chat := server.CreateChatData {
+		chat := models.CreateChatData {
 			InfoType: "chat",
 			Name: "test-chat",
 			ChatType: "group",

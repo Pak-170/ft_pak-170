@@ -115,7 +115,7 @@ func	SelectChatMsgs(ctx context.Context, db *gorm.DB, chatID uint) ([]models.Cha
 	return chats, err
 }
 
-func	SelectUserFromToken(ctx context.Context, db *gorm.DB, token string) (models.User, error) {
+func	SelectUserFromToken(ctx context.Context, db *gorm.DB, token uint64) (models.User, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 

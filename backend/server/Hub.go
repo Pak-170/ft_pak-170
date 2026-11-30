@@ -13,7 +13,7 @@ import (
 
 type Hub struct { // Es el único que puede gestionar y trabajar realmente con los elementos compartidos entre clientes
 	DB				*gorm.DB
-	sessions		map[string]session.Session
+	sessions		map[uint64]session.Session
 
 	join			chan *session.Session
 	leave			chan *session.Session
@@ -24,7 +24,7 @@ type Hub struct { // Es el único que puede gestionar y trabajar realmente con l
 func newHub(db *gorm.DB) Hub {
 	return Hub{
 		DB:				db,
-		sessions:		make(map[string]session.Session),
+		sessions:		make(map[uint64]session.Session),
 
 		join:			make(chan *session.Session),
 		leave:			make(chan *session.Session),

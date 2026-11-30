@@ -147,7 +147,6 @@ func (h *Hub) postChats(c *gin.Context) {
 func (h *Hub) sendPreviousMsgs(chatsInfo *[]models.Chat, priorMsgs *[]models.ChatView, s *session.Session) {
 
 	for _, chatInfo := range *chatsInfo {
-		log.Printf("SendPreviousMsgs:: %v\n\n", chatInfo)
 		s.SendChatInfo <- &chatInfo
 	}
 

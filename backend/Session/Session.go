@@ -19,7 +19,7 @@ type hub interface {
 
 // mapa token-session <-> Session.
 type Session struct {
-	token	string
+	token	uint64
 	ws		*websocket.Conn
 	info	models.User
 
@@ -28,7 +28,7 @@ type Session struct {
 	cancel			context.CancelFunc
 }
 
-func NewSession(Token string, WS *websocket.Conn, Info *models.User, Cancel *context.CancelFunc) Session {
+func NewSession(Token uint64, WS *websocket.Conn, Info *models.User, Cancel *context.CancelFunc) Session {
 	return Session{
 		token: Token,
 		ws: WS,
@@ -47,7 +47,7 @@ func (s *Session)CloseSession() {
 
 // ------ GETTERS -------------------------------------------------------------
 
-func (s Session)GetHashedToken() string {
+func (s Session)GetHashedToken() uint64 {
 	return s.token
 }
 
@@ -112,7 +112,6 @@ func (s *Session)WriteToWS(ctx context.Context) {
 				log.Println("User connection closed")
 				return
 			}
-			log.Printf("Nuevo chat recibido por ws:: %v\n\n", chatInfo)
 			err := s.ws.WriteJSON(chatInfo)
 			if err != nil {
 				log.Printf("WS error chat: %v\n", err)
