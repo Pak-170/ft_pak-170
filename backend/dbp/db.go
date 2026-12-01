@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-//	"gorm.io/gorm/logger"
+	"gorm.io/gorm/logger"
 
 	"database/sql"
 	"go_pakito/models"
@@ -154,6 +154,19 @@ func	InsertMsg(ctx context.Context, db *gorm.DB, msgInChat *models.ChatView) err
 	return err
 }
 
+func	InsertUsersInChat(ctx context.Context, DB *gorm.DB, chatID uint, users []uint) error {
+
+	var err error
+
+	for _, user := range users {
+		err = InsertUserInChat(ctx, DB, chatID, user)
+		if err != nil {
+			return err
+		}
+	}
+	return err
+}
+
 func InsertUserInChat(ctx context.Context, db *gorm.DB, chat uint, user uint) error {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
@@ -196,7 +209,7 @@ func OpenDatabaseConnection() (*gorm.DB, *sql.DB) {
 	db, err := gorm.Open(mysql.Open(dsn),
 		&gorm.Config{
 			TranslateError: true,
-			//Logger: logger.Default.LogMode(logger.Info),
+			Logger: logger.Default.LogMode(logger.Info),
 		})
 	if err != nil {
 		log.Fatalf("open db error: %v", err)

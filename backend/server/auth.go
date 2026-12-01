@@ -13,18 +13,13 @@ import (
 	"gorm.io/gorm"
 
 	"go_pakito/models"
+	"go_pakito/validation"
 )
 
 const (
 	cookieName = "session"
 	sessionTTL = 24 * time.Hour
 )
-
-type credentials struct {
-	Username string  `json:"username" form:"username"`
-	Password string  `json:"password" form:"password"`
-	Alias    *string `json:"alias" form:"alias"`
-}
 
 // newToken returns 64 random bits from the cryptographic generator of the system.
 // Never use math/rand for this: is predictable.
@@ -53,11 +48,6 @@ func getHashToken(c *gin.Context) (uint64, error){
 	return token, err
 }
 
-// func hashToken(t string) string {
-// 	sum := sha256.Sum256([]byte(t))
-// 	return hex.EncodeToString(sum[:])
-// }
-
 // parseToken conveerts the value of the cookie into uint64.
 // If it isn't valid, it doesn't make a request to the DB.
 func parseToken(s string) (uint64, bool) {
@@ -80,8 +70,12 @@ func newSession(db *gorm.DB, userID uint) (uint64, error) {
 
 func (h *Hub) Register(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var cred credentials
+		var cred models.Credentials
 		if err := c.ShouldBind(&cred); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "JSON inválido"})
+			return
+		}
+		if err := validation.IsValidJSON(&cred); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "JSON inválido"})
 			return
 		}
@@ -119,12 +113,15 @@ func (h *Hub) Register(db *gorm.DB) gin.HandlerFunc {
 
 func Login(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var cred credentials
+		var cred models.Credentials
 		if err := c.ShouldBind(&cred); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "JSON inválido"})
 			return
 		}
-
+		if err := validation.IsValidJSON(&cred); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "JSON inválido"})
+			return
+		}
 		var user models.User
 		err := db.Where("username = ?", cred.Username).First(&user).Error
 		if err != nil || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(cred.Password)) != nil {
@@ -140,11 +137,13 @@ func Login(db *gorm.DB) gin.HandlerFunc {
 	}
 }
 
-func Logout(db *gorm.DB) gin.HandlerFunc {
+func Logout(h *Hub, db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if cookie, err := c.Cookie(cookieName); err == nil {
 			if id, ok := parseToken(cookie); ok {
 				db.Delete(&models.Session{}, "id = ?", id)
+				session := h.sessions[id]
+				h.Leave(c.Request.Context(), &session)
 			}
 		}
 		http.SetCookie(c.Writer, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})

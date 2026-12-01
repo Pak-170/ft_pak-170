@@ -22,3 +22,8 @@ func IsValidMsg(msg *models.ChatView, err error) (int, string){
 	}
 	return 0, ""
 }
+
+
+func IsValidJSON[T any](t *T) (error){
+	return v.Struct(t)
+}
