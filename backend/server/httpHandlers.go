@@ -61,23 +61,27 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 
 func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.Session) (models.Chat, error){
 	// Chat creation and insertion into DB
-	chatID, err := dbp.InsertChat(c.Request.Context(), h.DB, chat.Name, s.GetID())
+	tx := h.DB.Begin()
+	chatID, err := dbp.InsertChat(c.Request.Context(), tx, chat.Name, s.GetID())
 	if err != nil {
+		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Insertion of the users
-	err = dbp.InsertUsersInChat(c.Request.Context(), h.DB, chatID, append(chat.UserIDs, s.GetID()))
+	err = dbp.InsertUsersInChat(c.Request.Context(), tx, chatID, append(chat.UserIDs, s.GetID()))
 	if err != nil {
+		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Select chat by id.
-	chatDB, err := dbp.SelectAnyByID[models.Chat](c.Request.Context(), h.DB, chatID)
+	chatDB, err := dbp.SelectAnyByID[models.Chat](c.Request.Context(), tx, chatID)
 	if err != nil {
+		tx.Rollback()
 		return models.Chat{}, err
 	}
-
+	tx.Commit()
 	return chatDB, err
 }
 
