@@ -177,13 +177,14 @@ func InsertUserInChat(ctx context.Context, db *gorm.DB, chat uint, user uint) er
 	return gorm.G[models.ChatUserRelation](db).Create(ctxWithTimeout, &userInChat)
 }
 
-func InsertChat(ctx context.Context, db *gorm.DB, chatName string, owner uint) (uint, error) {
+func InsertChat(ctx context.Context, db *gorm.DB, chatName string, owner uint, privateChatUsers string) (uint, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 	var chat models.Chat = models.Chat{
 		ID: 0,
 		Name: chatName,
 		Owner: owner,
+		PrivateChatUsers: privateChatUsers,
 	}
 	err := gorm.G[models.Chat](db).Create(ctxWithTimeout, &chat)
 	return chat.ID, err

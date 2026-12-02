@@ -57,6 +57,7 @@ CREATE TABLE `chats` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(25) NOT NULL,
   `owner` int(11) NOT NULL,
+  `private_chat_users` varchar(20) UNIQUE,
   PRIMARY KEY (`id`),
   KEY `owner` (`owner`),
   CONSTRAINT `chats_ibfk_1` FOREIGN KEY (`owner`) REFERENCES `users` (`id`)

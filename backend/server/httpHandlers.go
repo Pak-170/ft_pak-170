@@ -2,8 +2,9 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"go_pakito/Notification"
-	session "go_pakito/Session"
+	"go_pakito/Session"
 	"go_pakito/dbp"
 	"go_pakito/models"
 	"go_pakito/validation"
@@ -62,7 +63,14 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.Session) (models.Chat, error){
 	// Chat creation and insertion into DB
 	tx := h.DB.Begin()
-	chatID, err := dbp.InsertChat(c.Request.Context(), tx, chat.Name, s.GetID())
+	var privateChatUsers string
+
+	if chat.Name == "" { // Create private_chat_users to avoid duplicated private chats
+		user1 := min(chat.UserIDs[0], s.GetID())
+		user2 := max(chat.UserIDs[0], s.GetID())
+		privateChatUsers = fmt.Sprintf("%v_%v\n", user1, user2)
+	}
+	chatID, err := dbp.InsertChat(c.Request.Context(), tx, chat.Name, s.GetID(), privateChatUsers)
 	if err != nil {
 		tx.Rollback()
 		return models.Chat{}, err
@@ -89,37 +97,21 @@ func (h *Hub) postChats(c *gin.Context) {
 
 	var chat models.CreateChatData
 
-	// We obtain info from the http petition
+	// - Validating request input -
 	var err error = c.BindJSON(&chat)
-	log.Println(chat)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "JSON no válido"})
 		log.Println("ERROR: Couldn't Bind chat creation JSON")
 		return
 	}
-
-	if err := validation.IsValidJSON(&chat); err != nil {
+	if err = validation.IsValidChat(&chat); err != nil {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "JSON no válido"})
-		log.Printf("ERROR: Couldn't Bind chat creation JSON -> %v\n", err)
+		log.Printf("ERROR: %v\n", err)
 		return
 	}
 
-	log.Printf("chat.Name: _%v_, len: %v\n\n", chat.Name, len(chat.UserIDs))
-	if chat.Name == "" && len(chat.UserIDs) > 1 {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "JSON no válido"})
-		log.Printf("ERROR: Can't create a private chat with more than one user")
-		return
-	}
-
-	// Session token
-	sessionToken, err := getHashToken(c)
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Failed to retrieve sessionToken...\n")
-		return
-	}
-
-
+	// - Chat Creation -
+	sessionToken := SessionID(c)
 	chatDB, err := postChatDB(c, h, &chat, h.sessions[sessionToken])
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
@@ -135,18 +127,19 @@ func (h *Hub) postChats(c *gin.Context) {
 	}
 	chatDB.Participants = users
 
-
+	// - Notifying via ws all chat users -
+	if chat.Name == "" {
+		chatDB.Name = h.sessions[sessionToken].GetUserAlias()
+	}
 	var newChat Notification.NewChat = Notification.NewChat{Chat: &chatDB}
-
 	sessions, err := dbp.SelectSessionsFromChatID(c.Request.Context(), h.DB, chatDB.ID)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
 		log.Printf("ERROR: Database Petition Failed -> %v\n", err)
 		return
 	}
-
 	for _, sessionModel := range sessions {
-		sessionSession, exists := h.sessions[sessionModel.ID] // Qué clase de nombres son estos Yolanda por favor
+		sessionSession, exists := h.sessions[sessionModel.ID]
 		if exists == false || sessionSession.GetHashedToken() == sessionToken {
 			continue
 		}
@@ -179,12 +172,7 @@ func (h *Hub) handleWS(c *gin.Context) {
 		return
 	}
 	// First, we authenticate the user by their session cookie.
-	sessionToken, err := getHashToken(c)
-	if err != nil {
-		log.Printf("ERROR: There was some problem retrieving needed information from the petition...\n")
-		wsconn.Close()
-		return
-	}
+	sessionToken := SessionID(c)
 
 	user, err := dbp.SelectUserFromToken(c.Request.Context(), h.DB, sessionToken)
 	if err != nil {

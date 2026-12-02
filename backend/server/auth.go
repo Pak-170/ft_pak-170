@@ -35,19 +35,6 @@ func newToken() (uint64, error) {
 	}
 }
 
-var ErrInvalidSessionToken = errors.New("invalid session")
-func getHashToken(c *gin.Context) (uint64, error){
-	sessionToken, err := c.Cookie("session")
-	if err != nil {
-		return 0, err
-	}
-	token, valid := parseToken(sessionToken)
-	if valid == false {
-		err = strconv.ErrSyntax
-	}
-	return token, err
-}
-
 // parseToken conveerts the value of the cookie into uint64.
 // If it isn't valid, it doesn't make a request to the DB.
 func parseToken(s string) (uint64, bool) {
