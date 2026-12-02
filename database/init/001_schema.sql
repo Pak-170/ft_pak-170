@@ -167,7 +167,7 @@ DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `username` varchar(20) NOT NULL,
-  `alias` varchar(255) DEFAULT NULL,
+  `alias` varchar(20) DEFAULT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`)
