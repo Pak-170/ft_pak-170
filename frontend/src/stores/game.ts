@@ -19,6 +19,8 @@ export class Game {
   PadP1: THREE.Mesh;
   PadP2: THREE.Mesh; // es lo mismo que abajo!
   Disco: THREE.Mesh; // esto es para intaciar una variable de tipo (tenemos que darle la posibilidad de que sea undefined para instanciarla al principio)
+  Avatar: THREE.Mesh; // espacio para poner el avatar
+
   renderer: THREE.WebGLRenderer;
   // Fisicas del disco, mas rapido que el metro de Madrid a las 8 de la manana
   DISCO_RADIUS = 0.5;
@@ -66,8 +68,9 @@ export class Game {
     
     // Material para las vigas metalicas de los lados
     const materialBorde = new THREE.MeshStandardMaterial({
+
       color: 0xff0000,
-      metalness: 0.4,
+      metalness: 10.4,
       roughness: 0.5,
     });
 
@@ -117,6 +120,34 @@ export class Game {
     });
     this.Disco = new THREE.Mesh(geometryDisco, materialDisco);
     this.Disco.position.set(0, 0.35, 0);
+
+
+
+// 3.6 El avatar del rival plantado detras de la porteria (che faccia!)
+		const avatarTexture = textureLoader.load('/AVATARES/01.paolo.png');
+		avatarTexture.colorSpace = THREE.SRGBColorSpace;
+		// Filtro Nearest para que el pixel art quede nitido y sin desenfoque
+		avatarTexture.magFilter = THREE.NearestFilter;
+		avatarTexture.minFilter = THREE.NearestFilter;
+
+		const geometryAvatar = new THREE.PlaneGeometry(13, 13);
+		const materialAvatar = new THREE.MeshBasicMaterial({
+			map: avatarTexture,
+			transparent: false,
+			alphaTest: 0.5,
+			side: THREE.DoubleSide
+		});
+
+		this.Avatar = new THREE.Mesh(geometryAvatar, materialAvatar);
+		// La mesa acaba en Z = -10, asi que -10.8 lo deja pegado justo detras
+		this.Avatar.position.set(0, 2.25, -10.8);
+
+		mesaGroup.add(this.Avatar);
+
+
+
+
+
 
     // Añadir todos lo chachrros dentro del grupo qeu define la mesa
     mesaGroup.add(paredIzq);

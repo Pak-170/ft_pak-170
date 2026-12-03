@@ -31,8 +31,8 @@
 			let pos_ball: Vect2 = data_backend.pos_ball;
 			let ball_radius: number = data_backend.ball_radius;
 
-			game!.Disco.position.x = pos_ball.x;
-			game!.Disco.position.x = pos_ball.x;
+			game!.Disco.position.x = pos_ball.x * 2 - 11;
+			game!.Disco.position.z = pos_ball.y * 2 - 10;
 		})
 
 		const observer = new ResizeObserver(() => {
