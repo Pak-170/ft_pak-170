@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export class Game {
-  // gente, estos son los limites fisicos de la mesa para el Pad 1 (mi pad!)
+  //  estos son los limites fisicos de la mesa para el Pad 1 (mi pad!)
   PAD1_MIN_X = -4.1;
   PAD1_MAX_X = 4.1;
   PAD1_MIN_Z = 5.0; // limite avance maximo
@@ -34,7 +34,8 @@ export class Game {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: canvas,
-      antialias: true,
+      antialias: false,
+      alpha: true
     });
     this.renderer.setSize(width, height);
 
@@ -50,21 +51,32 @@ export class Game {
     const mesaGroup = new THREE.Group();
 
     // 3.1 La pista roja
+ 
+    // 3.1 La pista con tu rectangulo PNG estirado (arrivederci rectangulo rojo!)
+    const textureLoader = new THREE.TextureLoader();
+    const texturaMesa = textureLoader.load('/MESAS/mesa01.png');
+    texturaMesa.colorSpace = THREE.SRGBColorSpace;
+
     const geometryMesa = new THREE.BoxGeometry(10.5, 0.5, 20);
     const materialMesa = new THREE.MeshStandardMaterial({
-      color: 0xff0000,
+      map: texturaMesa,
       roughness: 0.3,
     });
-    const mesa = new THREE.Mesh(geometryMesa, materialMesa);
-    mesaGroup.add(mesa);
 
+    
     // Material para las vigas metalicas de los lados
     const materialBorde = new THREE.MeshStandardMaterial({
-      color: 0x8a9597,
+      color: 0xff0000,
       metalness: 0.4,
       roughness: 0.5,
     });
 
+		const mesa = new THREE.Mesh(geometryMesa, materialMesa);
+		mesaGroup.add(mesa);
+
+
+
+    
     // 3.2 Las paredes de acero donde rebota el disco
     const geometryParedLarga = new THREE.BoxGeometry(1, 1.5, 20);
 
@@ -117,7 +129,7 @@ export class Game {
 
     camera.position.set(0, 10, 22); // Movil: alejamos un poco per favore
 
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(0, 0, -32);
 
     render_game(this, scene, camera);
   }

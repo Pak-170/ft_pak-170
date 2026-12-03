@@ -62,5 +62,10 @@
 		height: 100%;
 		overflow: hidden;
 		cursor: pointer;
+
+		background-image: url('/GIF_FONDOS/01.big_street.gif');
+		background-size: cover;
+		background-position: center;
+		background-repeat: no-repeat;
 	}
 </style>
