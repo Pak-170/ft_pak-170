@@ -17,7 +17,7 @@
 
 	onMount(() =>{
 		const socket = new WebSocket("/api/game");
-		game = new Game(canvas, wrapper);
+		game = new Game(canvas, wrapper, socket);
 
 		socket.addEventListener("message", (event) =>
 		{
@@ -25,15 +25,21 @@
 
 			const data_backend = JSON.parse(event.data);
 
+
 			let table_size: Vect2 = {x: data_backend.width, y: data_backend.height};
 			let pos_p1: Vect2 = data_backend.pos_p1;
 			let pos_p2: Vect2 = data_backend.pos_p2;
 			let pos_ball: Vect2 = data_backend.pos_ball;
 			let ball_radius: number = data_backend.ball_radius;
 
-			game!.Disco.position.x = pos_ball.x * 2 - 11;
-			game!.Disco.position.z = pos_ball.y * 2 - 10;
+			let ratio = game!.MESA_Z/table_size.y;
+			game!.Disco.position.x = pos_ball.x / ratio;
+			game!.Disco.position.z = (pos_ball.y / ratio) * 4;
+
+   			// game!.CAMERA.lookAt(game!.Disco.position.x, game!.Disco.position.y *2, game!.Disco.position.z);
 		})
+
+
 
 		const observer = new ResizeObserver(() => {
 			if (!game) return;

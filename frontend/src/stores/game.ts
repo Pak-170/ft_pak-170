@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 
-export class Game {
+export class Game
+{
+  MESA_X = 10.5;
+  MESA_Z = 20;
+
   //  estos son los limites fisicos de la mesa para el Pad 1 (mi pad!)
   PAD1_MIN_X = -4.1;
   PAD1_MAX_X = 4.1;
@@ -16,6 +20,9 @@ export class Game {
   // Sensibilidad del mouse:
   MOUSE_SENSIBILITY = 0.01;
 
+  CAMERA: THREE.Camera;
+  WEBSOCKET: WebSocket;
+
   PadP1: THREE.Mesh;
   PadP2: THREE.Mesh; // es lo mismo que abajo!
   Disco: THREE.Mesh; // esto es para intaciar una variable de tipo (tenemos que darle la posibilidad de que sea undefined para instanciarla al principio)
@@ -25,15 +32,16 @@ export class Game {
   // Fisicas del disco, mas rapido que el metro de Madrid a las 8 de la manana
   DISCO_RADIUS = 0.5;
 
-  constructor(canvas: HTMLCanvasElement, wrapper: HTMLDivElement) {
-    // adaptar juego a pagina abierta
+  constructor(canvas: HTMLCanvasElement, wrapper: HTMLDivElement, websocket: WebSocket)
+  {
+    this.WEBSOCKET = websocket;
     let width = wrapper.getBoundingClientRect().width;
     let height = wrapper.getBoundingClientRect().height;
 
     // 1. ESCENA Y RENDERIZADOR (el plato de juego)
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
-
+    this.CAMERA = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+    
     this.renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       antialias: false,
@@ -52,14 +60,15 @@ export class Game {
     // 3. ESTRUCTURA DE LA MESA (El grupo gigante con todo montado)
     const mesaGroup = new THREE.Group();
 
-    // 3.1 La pista roja
- 
-    // 3.1 La pista con tu rectangulo PNG estirado (arrivederci rectangulo rojo!)
+    
+    // 3.1 La mesa
     const textureLoader = new THREE.TextureLoader();
     const texturaMesa = textureLoader.load('/MESAS/mesa01.png');
     texturaMesa.colorSpace = THREE.SRGBColorSpace;
-
-    const geometryMesa = new THREE.BoxGeometry(10.5, 0.5, 20);
+		// Filtro Nearest para que el pixel art quede nitido y sin desenfoque
+		texturaMesa.magFilter = THREE.NearestFilter;
+		texturaMesa.minFilter = THREE.NearestFilter;
+    const geometryMesa = new THREE.BoxGeometry(this.MESA_X, 0.5, this.MESA_Z);
     const materialMesa = new THREE.MeshStandardMaterial({
       map: texturaMesa,
       roughness: 0.3,
@@ -70,14 +79,12 @@ export class Game {
     const materialBorde = new THREE.MeshStandardMaterial({
 
       color: 0xff0000,
-      metalness: 10.4,
+      metalness: 0.4,
       roughness: 0.5,
     });
 
 		const mesa = new THREE.Mesh(geometryMesa, materialMesa);
 		mesaGroup.add(mesa);
-
-
 
     
     // 3.2 Las paredes de acero donde rebota el disco
@@ -121,9 +128,7 @@ export class Game {
     this.Disco = new THREE.Mesh(geometryDisco, materialDisco);
     this.Disco.position.set(0, 0.35, 0);
 
-
-
-// 3.6 El avatar del rival plantado detras de la porteria (che faccia!)
+// 3.6 El avatar del rival plantado detras de la porteria
 		const avatarTexture = textureLoader.load('/AVATARES/01.paolo.png');
 		avatarTexture.colorSpace = THREE.SRGBColorSpace;
 		// Filtro Nearest para que el pixel art quede nitido y sin desenfoque
@@ -139,13 +144,10 @@ export class Game {
 		});
 
 		this.Avatar = new THREE.Mesh(geometryAvatar, materialAvatar);
-		// La mesa acaba en Z = -10, asi que -10.8 lo deja pegado justo detras
-		this.Avatar.position.set(0, 2.25, -10.8);
+		
+		this.Avatar.position.set(0, 2.25, -20);
 
 		mesaGroup.add(this.Avatar);
-
-
-
 
 
 
@@ -158,11 +160,11 @@ export class Game {
     // anadir todos los cacharrso agrupados en el MesaGroup a la escena para uqe sea todo visible
     scene.add(mesaGroup);
 
-    camera.position.set(0, 10, 22); // Movil: alejamos un poco per favore
+    this.CAMERA.position.set(0, 10, 17); // Movil: alejamos un poco per favore
 
-    camera.lookAt(0, 0, -32);
+    this.CAMERA.rotation.set(175.5, 0, 0);
 
-    render_game(this, scene, camera);
+    render_game(this, scene);
   }
 }
 
@@ -173,10 +175,8 @@ export function handleMouseMove(
 ) {
   // Mover el pad solo si tenemos el raton atrapado en el juego (Pointer Lock)
   if (document.pointerLockElement === canvas && !event.ctrlKey) {
-    let nextX1 =
-      game.PadP1.position.x + event.movementX * game.MOUSE_SENSIBILITY;
-    let nextZ1 =
-      game.PadP1.position.z + event.movementY * game.MOUSE_SENSIBILITY;
+    let nextX1 = game.PadP1.position.x + event.movementX * game.MOUSE_SENSIBILITY;
+    let nextZ1 = game.PadP1.position.z + event.movementY * game.MOUSE_SENSIBILITY;
     // Clamp potente con Math.max/min para no salirnos de la mesa
     game.PadP1.position.x = Math.max(
       game.PAD1_MIN_X,
@@ -186,16 +186,24 @@ export function handleMouseMove(
       game.PAD1_MIN_Z,
       Math.min(game.PAD1_MAX_Z, nextZ1),
     );
+
+    let to_send = {player_num: 0, mouse_pos: {x: nextX1, y: nextZ1}};
+    game.WEBSOCKET.send(JSON.stringify(to_send));
   }
+
+  // type MousePosMsg struct
+  //  {
+	//    PlayerNum int  `json:"player_num"`
+	//    MousePos  Vec2 `json:"mouse_pos"`
+//    }
+
 
   // Si aprietas CTRL, mueves el rival...
   // atencion tesdeadores ... esto requiere mucha coordinacion
 
   if (document.pointerLockElement === canvas && event.ctrlKey) {
-    let nextX2 =
-      game.PadP2.position.x - event.movementX * game.MOUSE_SENSIBILITY;
-    let nextZ2 =
-      game.PadP2.position.z - event.movementY * game.MOUSE_SENSIBILITY;
+    let nextX2 = game.PadP2.position.x - event.movementX * game.MOUSE_SENSIBILITY;
+    let nextZ2 = game.PadP2.position.z - event.movementY * game.MOUSE_SENSIBILITY;
     game.PadP2.position.x = Math.max(
       game.PAD2_MIN_X,
       Math.min(game.PAD2_MAX_X, nextX2),
@@ -208,10 +216,10 @@ export function handleMouseMove(
 }
 
 // 5. BUCLE DE ANIMACION Y FISICAS (El cuore del programa)
-function render_game(game: Game, scene: THREE.Scene, camera: THREE.Camera) {
+function render_game(game: Game, scene: THREE.Scene) {
   requestAnimationFrame(() => {
-    render_game(game, scene, camera);
+    render_game(game, scene);
   }); // Esa linea es el motor del bucle infinito de animacion (el render loop)
 
-  if (game.renderer) game.renderer.render(scene, camera);
+  if (game.renderer) game.renderer.render(scene, game.CAMERA);
 }
