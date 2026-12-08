@@ -40,7 +40,7 @@ func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine {
 		protected.GET("/users", hub.getUsers)
 		protected.GET("/chat", hub.handleWS)
 		protected.POST("/chats", hub.postChats)
-		// protected.POST("/notification", hub.postNotification)
+		protected.GET("/notifications", hub.getNotifications)
 	}
 	return r
 }

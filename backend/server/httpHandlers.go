@@ -14,13 +14,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// - Chat Handlers ------------------------------------------------------------
+// - GET ----------------------------------------------------------------------
 
 /* When a logged-in user opens the app, this sends all existing users info */
 func (h *Hub) getUsers(c *gin.Context) {
 	users, err := dbp.SelectAny[models.User](c.Request.Context(), h.DB)
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		c.AbortWithStatusJSON(http.StatusInternalServerError,
+			gin.H{"error": "error interno del servidor"})
 		return
 	}
 	c.JSON(http.StatusOK, users)
@@ -30,19 +31,31 @@ func (h *Hub) getUsers(c *gin.Context) {
 func (h *Hub) getChats(c *gin.Context) {
 	userID, exists := c.Get("userID")
 	if exists != true {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		c.AbortWithStatusJSON(http.StatusInternalServerError,
+			gin.H{"error": "error interno del servidor"})
 		return
 	}
 
 	chats, _, err := dbp.SelectAllChatsOfUser(c.Request.Context(), h.DB, userID.(uint))
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		c.AbortWithStatusJSON(http.StatusInternalServerError,
+			gin.H{"error": "error interno del servidor"})
 		return
 	}
 	//log.Printf("GETCHATS:::: %v\n\n\n\n",chats)
 	c.JSON(http.StatusOK, chats)
 }
 
+func (h *Hub) getNotifications(c *gin.Context) {
+	notifications, err := dbp.SelectAnyWhere[models.Notification](c.Request.Context(),
+		h.DB, "user_id = ?", UserID(c))
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError,
+			gin.H{"error": "error interno del servidor"})
+		return
+	}
+	c.JSON(http.StatusOK, notifications)
+}
 
 func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error) {
 
@@ -52,7 +65,8 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 	for _, userID := range  userIDS {
 		user, err := dbp.SelectAnyByID[models.User](c.Request.Context(), h.DB, userID)
 		if err != nil{
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
+			c.AbortWithStatusJSON(http.StatusInternalServerError,
+				gin.H{"error": "error interno de servidor"})
 			log.Printf("error finding chat in DB -> %v\n", err)
 			return []models.User{}, err
 		}
@@ -60,6 +74,8 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 	}
 	return users, err
 }
+
+// - POST----------------------------------------------------------------------
 
 func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.Session) (models.Chat, error){
 	// Chat creation and insertion into DB
