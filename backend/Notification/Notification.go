@@ -74,7 +74,7 @@ func (n *NewMsg)Notify(ctx context.Context, db *gorm.DB, activeSessions map[uint
 
 		if user.Username != n.Msg.Username {
 			notif := models.NewNotification("msg",
-				fmt.Sprintf("%v, tienes nuevos mensajes.", *(user.Alias)), user.ID, nil, nil)
+				fmt.Sprintf("%v, tienes nuevos mensajes.", user.Username), user.ID, nil, nil)
 			oldNotif, err := dbp.SelectAnyWhere[models.Notification](ctx, db,
 				"type = 'msg' AND user_id = ?", user.ID)
 			if err != nil {

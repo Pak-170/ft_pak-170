@@ -48,6 +48,9 @@ func (s *Session)CloseSession() {
 // ------ GETTERS -------------------------------------------------------------
 
 func (s Session)GetUserAlias() string {
+	if s.info.Alias == nil {
+		return s.info.Username
+	}
 	return *s.info.Alias
 }
 
@@ -78,9 +81,10 @@ func (s *Session)ReadFromWS(ctx context.Context, h hub, db *gorm.DB) {
 				time.Now().Add(1 * time.Second))
 			break
 		}
-		err = dbp.InsertMsg(ctx, db, &msg)
+		dbMsg := models.NewMessage(s.GetID(), msg.ChatID, msg.Msg, msg.SendTime)
+		err = dbp.InsertAny(ctx, db, &dbMsg)
 		if err != nil {
-			log.Printf("ERROR INSERTING INTO DB: %v\n", err)
+			log.Printf("ERROR INSERTING INTO DB::::( %v\n", err)
 			break
 		}
 		msg.SenderHashToken = s.token

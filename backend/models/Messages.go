@@ -16,3 +16,12 @@ type Message struct {
 func (Message) TableName() string {
 	return "messages"
 }
+
+func NewMessage(senderID uint, chatID uint, msg string, sendTime time.Time) Message {
+	return Message{
+		SenderID: senderID,
+		ChatID: chatID,
+		Msg: msg,
+		Time: sendTime,
+	}
+}

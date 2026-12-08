@@ -72,6 +72,7 @@ func UpdateOne[T any](ctx context.Context, db *gorm.DB, ID uint, column string, 
 // SELECT ---------------------------------------------------------------------
 
 
+/*Given a chatID, returns a slice of users belonging to that chat*/
 func SelectUsersOfChat(ctx context.Context, db *gorm.DB, chatID uint) ([]models.User, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
@@ -126,69 +127,37 @@ func SelectAllChatsOfUser(ctx context.Context, db *gorm.DB, userID uint) ([]mode
 	return chats, chatsMsgs, err
 }
 
+/*Given a hashed token, returns the associated user.
 
-func	SelectChatMsgs(ctx context.Context, db *gorm.DB, chatID uint) ([]models.ChatView, error) {
-	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
-	defer cancel()
-	var err error
-
-	chats, err := gorm.G[models.ChatView](db).Where("chat_id = ?", chatID).Find(ctxWithTimeout)
-
-	return chats, err
-}
-
+Equivalent to: SELECT * FROM users WHERE id = (SELECT user_id FROM sessions WHERE id = ?*/
 func	SelectUserFromToken(ctx context.Context, db *gorm.DB, token uint64) (models.User, error) {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 
-	subQuery := db.Model(&models.Session{}).Select("user_id").Where("id = ?", token) //userID????
+	subQuery := db.Model(&models.Session{}).Select("user_id").Where("id = ?", token)
 	user, err := gorm.G[models.User](db).Where("id = (?)", subQuery).First(ctxWithTimeout)
 
 	return user, err
 }
 
-func	SelectSessionsFromChatID(ctx context.Context, db *gorm.DB, chatID uint) ([]models.Session, error) {
-	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
-	defer cancel()
-
-	var sessions []models.Session
-	err := db.WithContext(ctxWithTimeout).
-		Table("sessions").
-		Select("sessions.*").
-		Joins("JOIN chat_user ON chat_user.user = sessions.user_id").
-		Where("chat_user.chat = ?", chatID).
-		Find(&sessions).Error
-	return sessions, err
-}
-
-
 // INSERT ---------------------------------------------------------------------
 
-func	InsertMsg(ctx context.Context, db *gorm.DB, msgInChat *models.ChatView) error {
-	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
-	defer cancel()
-
-	err := gorm.G[models.Message](db).Exec(ctxWithTimeout, 
-		`INSERT INTO messages(sender_id, chat_id, msg, time)
-		VALUES((SELECT id FROM users WHERE username = ?), ?, ?, ?);`,
-		msgInChat.Username, msgInChat.ChatID, msgInChat.Msg, msgInChat.SendTime)
-
-	return err
-}
-
-func	InsertUsersInChat(ctx context.Context, DB *gorm.DB, chatID uint, users []uint) error {
+/*Inserts all the given users into the specified chat.*/
+func	InsertUsersInChat(ctx context.Context, db *gorm.DB, chatID uint, users []uint) error {
 
 	var err error
 
 	for _, user := range users {
-		err = InsertUserInChat(ctx, DB, chatID, user)
+		err = InsertUserInChat(ctx, db, chatID, user)
 		if err != nil {
 			return err
 		}
 	}
+	
 	return err
 }
 
+/*Given a chatID and a userID, inserts a row into the chat_user many-to-many join table*/
 func InsertUserInChat(ctx context.Context, db *gorm.DB, chat uint, user uint) error {
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
@@ -203,7 +172,6 @@ func InsertChat(ctx context.Context, db *gorm.DB, chatName string, owner uint, p
 	ctxWithTimeout, cancel := context.WithTimeout(ctx, DB_TIMEOUT * time.Second)
 	defer cancel()
 	var chat models.Chat = models.Chat{
-		ID: 0,
 		Name: chatName,
 		Owner: owner,
 		PrivateChatUsers: privateChatUsers,

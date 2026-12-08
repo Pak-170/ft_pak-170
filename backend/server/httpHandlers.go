@@ -39,6 +39,7 @@ func (h *Hub) getChats(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
 		return
 	}
+	//log.Printf("GETCHATS:::: %v\n\n\n\n",chats)
 	c.JSON(http.StatusOK, chats)
 }
 
@@ -63,6 +64,9 @@ func getUserSlice(c *gin.Context, h *Hub, userIDS []uint) ([]models.User, error)
 func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.Session) (models.Chat, error){
 	// Chat creation and insertion into DB
 	tx := h.DB.Begin()
+	if tx.Error != nil {
+		return models.Chat{}, tx.Error
+	}
 	var privateChatUsers *string = nil
 
 	if chat.Name == "" { // Create private_chat_users to avoid duplicated private chats
@@ -70,27 +74,28 @@ func postChatDB(c *gin.Context, h *Hub, chat *models.CreateChatData, s session.S
 		user2 := max(chat.UserIDs[0], s.GetID())
 		privateChatUsers = new(fmt.Sprintf("%v_%v\n", user1, user2))
 	}
-	chatID, err := dbp.InsertChat(c.Request.Context(), tx, chat.Name, s.GetID(), privateChatUsers)
+	chatDB := models.NewChat(chat.Name, s.GetID(), privateChatUsers)
+	err := dbp.InsertAny(c.Request.Context(), h.DB, &chatDB)
 	if err != nil {
 		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Insertion of the users
-	err = dbp.InsertUsersInChat(c.Request.Context(), tx, chatID, append(chat.UserIDs, s.GetID()))
+	err = dbp.InsertUsersInChat(c.Request.Context(), tx, chatDB.ID, append(chat.UserIDs, s.GetID()))
 	if err != nil {
 		tx.Rollback()
 		return models.Chat{}, err
 	}
 
 	// Select chat by id.
-	chatDB, err := dbp.SelectAnyByID[models.Chat](c.Request.Context(), tx, chatID)
+	chatDB, err = dbp.SelectAnyByID[models.Chat](c.Request.Context(), tx, chatDB.ID)
 	if err != nil {
 		tx.Rollback()
 		return models.Chat{}, err
 	}
-	tx.Commit()
-	return chatDB, err
+
+	return chatDB, tx.Commit().Error
 }
 
 func (h *Hub) postChats(c *gin.Context) {
@@ -115,19 +120,19 @@ func (h *Hub) postChats(c *gin.Context) {
 	chatDB, err := postChatDB(c, h, &chat, h.sessions[sessionToken])
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Failed postChatDB...\n")
+		log.Printf("ERROR: Failed postChatDB... %v\n", err)
 		return
 	}
 
 	users, err := getUserSlice(c, h, chat.UserIDs)
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "error interno de servidor"})
-		log.Printf("ERROR: Failed getUserSlice...\n")
+		log.Printf("ERROR: Failed getUserSlice...%v\n", err)
 		return
 	}
 	chatDB.Participants = users
 
-	// - Notifying via ws all chat users -
+	// - Notifying all chat users via ws -
 	if chat.Name == "" {
 		chatDB.Name = h.sessions[sessionToken].GetUserAlias()
 	}
@@ -140,7 +145,8 @@ func (h *Hub) postChats(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, chat)
+	//log.Printf("NEW CHAT: %v\n\n\n", chatDB)
+	c.JSON(http.StatusCreated, chatDB)
 }
 
 

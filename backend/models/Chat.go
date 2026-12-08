@@ -34,11 +34,10 @@ func (c Chat) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func NewChat(id uint, name string, owner uint, participants []User) *Chat {
-	return &Chat{
-		ID: id,
+func NewChat(name string, owner uint, privateChatUsers *string) Chat {
+	return Chat{
 		Name: name,
 		Owner: owner,
-		Participants: participants,
+		PrivateChatUsers: privateChatUsers,
 	}
 }
