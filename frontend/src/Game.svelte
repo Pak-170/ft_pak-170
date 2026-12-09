@@ -39,8 +39,6 @@
    			// game!.CAMERA.lookAt(game!.Disco.position.x, game!.Disco.position.y *2, game!.Disco.position.z);
 		})
 
-
-
 		const observer = new ResizeObserver(() => {
 			if (!game) return;
 			const width = wrapper.clientWidth;
@@ -60,6 +58,7 @@
 	onclick={requestLock}
 >
 	<canvas bind:this={canvas}></canvas>
+
 </div>
 
 <style>
@@ -73,5 +72,16 @@
 		background-size: cover;
 		background-position: center;
 		background-repeat: no-repeat;
+	}
+
+	div::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 0;
+		width:100%;
+		height: 100%;
+		background-image: url('/GIF_FONDOS/lluvia/lluvia_OK.gif');
+		opacity: 0.40;
 	}
 </style>
