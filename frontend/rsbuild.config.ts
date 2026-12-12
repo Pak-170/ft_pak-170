@@ -9,6 +9,9 @@ export default defineConfig({
     }),
     pluginSass(),
   ],
+  dev: {
+    client: { protocol: 'wss', port: 443 },
+  },
   server: {
     proxy: {
       '/api': {

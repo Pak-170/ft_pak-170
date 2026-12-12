@@ -29,6 +29,9 @@ func NewRouter(ctx context.Context, db *gorm.DB) *gin.Engine{
 	validate = validator.New(validator.WithRequiredStructEnabled())
 
 	r := gin.Default()
+	if err := r.SetTrustedProxies([]string{"172.16.0.0/12"}); err != nil {
+		log.Fatal(err)
+	}
 	r.StaticFile("/favicon.ico", "../frontend/public/favicon.png")
 
 	// --- autentication (publics) ---

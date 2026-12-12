@@ -173,6 +173,7 @@ func startSession(c *gin.Context, db *gorm.DB, userID uint) error {
 		MaxAge:   int(sessionTTL.Seconds()),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
+		Secure:   true,
 	})
 	return nil
 }
